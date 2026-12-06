@@ -1,6 +1,6 @@
-import { ArrowDown, BusFront, CalendarDays, Check, Clock3, Coffee, Footprints, Hotel, MapPin, Mountain, TrainFront, Utensils } from 'lucide-react';
+import { ArrowDown, BusFront, CalendarDays, Check, ChevronDown, Clock3, Footprints, Hotel, MapPin, Mountain, TrainFront, Utensils } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { categoryLabel, clock, dateTimeText, epoch, localDay, ordered, statusLabel } from '../shared/model.ts';
+import { categoryLabel, clock, dateTimeText, epoch, localDay, ordered, recommendationKinds, recommendationLabel, stamp, statusLabel } from '../shared/model.ts';
 import type { Activity, Document, Trip } from '../shared/model.ts';
 import { findRecommendation, guide } from '../shared/schedule.ts';
 
@@ -53,15 +53,19 @@ export function Guide({ trip, day, setDay, now }: { trip: Trip; day: string; set
     && localDay(new Date(Date.parse(item.end) - 1).toISOString(), trip.zone) >= day);
   const context = info.current ?? info.recent;
   const realCurrent = context && trip.document.actuals[context.id];
-  const related = isToday && context && info.next ? trip.document.recommendations
-    .filter(({ id, near }) => near === context.id && !trip.document.activities.some((item) => item.recommendationId === id))
-    .flatMap((item) => {
-      const availability = info.current && realCurrent?.arrived
-        ? Math.max(epoch(now), epoch(realCurrent.arrived) + context.minStay)
-        : info.current ? Math.max(epoch(now), epoch(context.end)) : epoch(now);
-      const timing = findRecommendation(item, availability, info.deadline ? epoch(info.deadline) : null);
-      return timing ? [{ item, timing }] : [];
-    }) : [];
+  const recentlyHere = realCurrent?.finished && localDay(realCurrent.finished, trip.zone) === today;
+  const showRecommendations = isToday && context && context.category !== 'transit' && (info.current || recentlyHere);
+  const availability = info.current && realCurrent?.arrived
+    ? Math.max(epoch(now), epoch(realCurrent.arrived) + info.current.minStay)
+    : info.current ? Math.max(epoch(now), epoch(info.current.end)) : epoch(now);
+  const leave = info.next ? (info.deadline ? epoch(info.deadline) : null)
+    : DateTime.fromISO(now, { zone: trip.zone }).plus({ days: 1 }).startOf('day').toMillis() / 60_000;
+  const nearby = showRecommendations ? trip.document.recommendations
+    .filter(({ id, near }) => near === context.id && !items.some((item) => item.recommendationId === id)) : [];
+  const related = nearby.flatMap((item) => {
+    const timing = findRecommendation(item, availability, leave);
+    return timing ? [{ item, timing }] : [];
+  }).sort((a, b) => a.timing.start - b.timing.start);
   return <>
     <div className="date-row">
       <CalendarDays size={19} aria-hidden="true" />
@@ -103,12 +107,29 @@ export function Guide({ trip, day, setDay, now }: { trip: Trip; day: string; set
       <Boarding item={info.fixed} zone={trip.zone} />
       {!info.fixed.boarding && <p className="muted">{dateTimeText(info.fixed.start, trip.zone)} 開始</p>}
     </section>}
-    {related.length > 0 && <section className="panel suggestions">
-      <div className="section-top"><span className="section-icon"><Coffee size={17} aria-hidden="true" /></span><h2>時間内に寄れる場所</h2></div>
-      <ul>{related.map(({ item, timing }) => <li key={item.id}><strong>{item.title}</strong><span>{clock(new Date(timing.start * 60_000).toISOString(), trip.zone)}から {item.stay} 分滞在</span></li>)}</ul>
+    {showRecommendations && <section className="panel suggestions" aria-labelledby="nearby-heading">
+      <div className="section-top"><span className="section-icon"><MapPin size={17} aria-hidden="true" /></span><h2 id="nearby-heading">今いる場所のおすすめ</h2></div>
+      {context.place && <p className="muted">{context.place}の周辺</p>}
+      {!related.length && <p className="muted">{nearby.length && leave === null
+        ? '次の出発期限が未確認です。' : '時間内に立ち寄れる登録済みのおすすめはありません。'}</p>}
+      {recommendationKinds.map((kind) => {
+        const matches = related.filter(({ item }) => (item.category ?? 'sightseeing') === kind);
+        if (!matches.length) return null;
+        const Icon = categoryIcon[kind];
+        return <div className="recommendation-group" key={kind}>
+          <h3><Icon size={17} aria-hidden="true" />{recommendationLabel[kind]}</h3>
+          <ul>{matches.map(({ item, timing }) => <li key={item.id}>
+            <div><strong>{item.title}</strong>{item.place && <p className="muted">{item.place}</p>}
+              {item.highlight && <p>{item.highlight}</p>}</div>
+            <span className="muted">{clock(stamp(timing.start), trip.zone)}から {item.stay} 分</span>
+          </li>)}</ul>
+        </div>;
+      })}
     </section>}
-    <section className="timeline" aria-labelledby="timeline-heading">
-      <div className="section-top"><CalendarDays size={20} aria-hidden="true" /><h2 id="timeline-heading">この日の旅程</h2></div>
+    <details className="timeline" key={day}>
+      <summary className="timeline-summary"><CalendarDays size={20} aria-hidden="true" />
+        <span>この日の旅程</span><span className="muted">{dayItems.length} 件</span><ChevronDown size={18} aria-hidden="true" />
+      </summary>
       {dayItems.length === 0 ? <p className="empty">この日の予定はありません。</p> : <ol>{dayItems.map((item) => {
         const actual = trip.document.actuals[item.id];
         return <li key={item.id} className={info.current?.id === item.id && isToday ? 'timeline-current' : ''}>
@@ -124,6 +145,6 @@ export function Guide({ trip, day, setDay, now }: { trip: Trip; day: string; set
           {info.current?.id === item.id && isToday && !item.fixed && <span className="tag active-tag">いま</span>}
         </li>;
       })}</ol>}
-    </section>
+    </details>
   </>;
 }

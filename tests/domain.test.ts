@@ -64,14 +64,17 @@ test('impossible timing and unconfirmed transfers are reported with the affected
 test('early completion keeps actuals and only proposes registered stops that fit round-trip and hours', () => {
   const document = example();
   document.actuals[newId(1)] = { arrived: utc(0), finished: utc(0, 40) };
-  const item = { id: newId(8), near: newId(1), title: '屋内展示', indoor: true, stay: 8, outward: 2, return: 2,
+  const item = { id: newId(8), near: newId(1), title: '屋内展示', category: 'meal' as const, place: '架空の売店', indoor: true, stay: 8, outward: 2, return: 2,
     hours: [{ open: utc(0), close: utc(1) }] };
   document.recommendations = [item, { ...item, id: newId(9), title: '未確認の店', hours: [] }, { ...item, id: newId(10), title: '遠い店', return: 60 }];
   const result = buildCandidates(document, { anchorId: newId(1), mode: 'actual' }, utc(0, 40), zone);
   const stop = result.candidates.find((candidate) => candidate.label.includes('屋内展示'));
   assert.ok(stop);
   assert.deepEqual(stop.document.actuals, document.actuals);
-  assert.equal(stop.document.activities.find((entry) => entry.recommendationId)?.start, utc(0, 42));
+  const added = stop.document.activities.find((entry) => entry.recommendationId);
+  assert.equal(added?.start, utc(0, 42));
+  assert.equal(added?.category, 'meal');
+  assert.equal(added?.place, '架空の売店');
   assert.ok(result.unconfirmed.some((item) => item.includes('未確認の店')));
   assert.ok(!result.candidates.some((candidate) => candidate.label.includes('遠い店')));
   assert.equal(findRecommendation(item, epoch(utc(0, 56)), null), null);

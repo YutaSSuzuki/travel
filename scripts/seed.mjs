@@ -22,8 +22,12 @@ const activities = [
     boarding: { mode: 'bus', stop: '灯台口', line: '岬循環 03', direction: 'ミュージアム方面', platform: '' } },
 ];
 const document = { activities, recommendations: [
-  { id: id(10), title: 'ガラス工房の展示をのぞく', near: id(1), indoor: true, stay: 8, outward: 2, return: 2, hours },
-  { id: id(11), title: '屋根のある東屋でひと休み', near: id(1), indoor: false, stay: 5, outward: 1, return: 1, hours },
+  { id: id(10), title: 'ガラス工房の展示をのぞく', category: 'sightseeing', place: '青汐ガラス工房',
+    highlight: '海の色を映した吹きガラスの展示。', near: id(1), indoor: true, stay: 8, outward: 2, return: 2, hours },
+  { id: id(11), title: '屋根のある東屋でひと休み', category: 'sightseeing', place: '水辺の東屋',
+    highlight: '庭園と運河を一緒に眺められる。', near: id(1), indoor: false, stay: 5, outward: 1, return: 1, hours },
+  { id: id(12), title: '青汐塩サブレ', category: 'meal', place: '庭園前の売店',
+    highlight: '持ち歩きやすい、海塩を使った焼き菓子。', near: id(1), indoor: true, stay: 5, outward: 2, return: 2, hours },
 ], actuals: { [id(1)]: { arrived: time(-18) } } };
 const sql = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const statements = [

@@ -67,9 +67,24 @@ svg { flex-shrink: 0; }
 .boarding dt { color: var(--muted); }
 .boarding dd { margin: 0; font-weight: 690; }
 .suggestions ul, .trip-list, .plain-list, .timeline ol, .diff-list { list-style: none; padding: 0; }
-.suggestions li { display: flex; gap: 4px 12px; flex-wrap: wrap; justify-content: space-between; padding-top: 9px; font-size: .91rem; }
+.suggestions > p { margin-top: 6px; }
+.recommendation-group { margin-top: 12px; }
+.recommendation-group h3 { display: flex; align-items: center; gap: 6px; color: var(--green); }
+.suggestions li { display: flex; gap: 4px 12px; flex-wrap: wrap; justify-content: space-between; padding: 8px 0; font-size: .91rem; }
+.suggestions li + li { border-top: 1px solid var(--border); }
+.suggestions li > div { flex: 1 1 185px; }
+.suggestions li > span { align-self: center; }
 .suggestions li span, .muted, .empty { color: var(--muted); }
 .timeline { margin-top: 22px; }
+.timeline-summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--paper); font-weight: 700; }
+.timeline-summary span:first-of-type { flex: 1; }
+.timeline[open] .timeline-summary svg:last-child { transform: rotate(180deg); }
+.timeline-summary::-webkit-details-marker, .chatgpt-review summary::-webkit-details-marker { display: none; }
+.chatgpt-review summary { min-height: 32px; font-size: 1rem; font-weight: 700; }
+.chatgpt-review summary::after { content: "＋"; margin-left: auto; }
+.chatgpt-review[open] summary::after { content: "−"; }
+.chatgpt-review p, .chatgpt-review .form-grid, .chatgpt-review .consultation-text, .chatgpt-review .actions { margin-top: 10px; }
+.chatgpt-review a { text-decoration: none; }
 .timeline ol { margin-top: 9px; border-radius: 16px; background: var(--paper); border: 1px solid var(--border); overflow: hidden; }
 .timeline li, .plain-list li { display: flex; align-items: start; gap: 12px; padding: 13px 15px; border-bottom: 1px solid var(--border); }
 .timeline li > div, .plain-list li > div:first-of-type { flex: 1; min-width: 0; }

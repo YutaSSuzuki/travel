@@ -205,7 +205,7 @@ export function buildCandidates(document: Document, input: ProposalInput, now: s
       const timing = findRecommendation(item, ready, leave);
       if (!timing || baseline.some((activity) => activity.recommendationId === item.id)) continue;
       const stop: Activity = {
-        id: crypto.randomUUID(), title: item.title, place: '', category: 'sightseeing',
+        id: crypto.randomUUID(), title: item.title, place: item.place ?? '', category: item.category ?? 'sightseeing',
         start: stamp(timing.start), end: stamp(timing.end), fixed: false,
         priority: 1, shorten: false, skippable: true, minStay: item.stay,
         travel: item.outward, buffer: 0, hours: item.hours, boarding: null, recommendationId: item.id,

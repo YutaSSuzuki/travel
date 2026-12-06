@@ -59,10 +59,16 @@ export const activitySchema = z.object({
   }
 });
 
+export const recommendationKinds = ['meal', 'sightseeing'] as const;
+export const recommendationLabel = { meal: '食べ物', sightseeing: '見どころ' };
+
 export const recommendationSchema = z.object({
   id: idSchema,
   title,
   near: idSchema,
+  category: z.enum(recommendationKinds).optional(),
+  place: detail.optional(),
+  highlight: z.string().trim().max(180).optional(),
   indoor: z.boolean(),
   stay: minutes.min(1),
   outward: minutes.nullable(),

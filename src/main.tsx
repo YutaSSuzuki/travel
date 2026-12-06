@@ -281,7 +281,9 @@ function App() {
                 {shownTab === 'edit' && editable && <Editor key={trip.version} trip={trip} busy={busy} run={run} change={(next) => {
                   if (actionIsCurrent()) { change(next); setProposal(undefined); setNotice('旅程を保存しました。'); }
                 }} />}
-                {shownTab === 'adjust' && editable && <Adjustments trip={trip} anchor={anchor} setAnchor={setAnchor} proposal={proposal}
+                {shownTab === 'adjust' && editable && <Adjustments trip={trip} anchor={anchor} setAnchor={(next) => {
+                  setAnchor(next); setProposal(undefined); setProposalMessage('');
+                }} proposal={proposal}
                   proposalMessage={proposalMessage} busy={busy} compute={(input: ProposalInput) => void run(async () => {
                     const result = await api<Proposal>(`trips/${trip.id}/proposals`, 'POST', { version: trip.version, input });
                     if (actionIsCurrent()) { setProposalMessage(''); setProposal(result); }

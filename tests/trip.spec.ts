@@ -16,7 +16,7 @@ async function bearer(request: APIRequestContext, role: string) {
   return { Authorization: `Bearer ${(await result.json()).token}` };
 }
 
-test('mobile guide, editor edit, separate viewer reload, offline reload and revoke', async ({ page, browser }) => {
+test('mobile guide, editor edit, separate viewer reload, offline reload and revoke', async ({ page, browser, context }) => {
   const viewer = await browser.newContext({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, serviceWorkers: 'allow' });
   const companion = await viewer.newPage();
   const organizer = await browser.newPage();
@@ -25,6 +25,18 @@ test('mobile guide, editor edit, separate viewer reload, offline reload and revo
   await expect(page.getByText('出発期限', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '次の定時便' })).toBeVisible();
   await expect(page.getByText('2番線').first()).toBeVisible();
+  const itinerary = page.locator('details.timeline');
+  const fold = itinerary.locator('summary');
+  await expect(itinerary.locator('ol')).toBeHidden();
+  await fold.click();
+  await expect(itinerary.getByRole('heading', { name: '水辺の庭園を散策' })).toBeVisible();
+  await fold.click();
+  await expect(itinerary.locator('ol')).toBeHidden();
+  const nearby = page.getByRole('region', { name: '今いる場所のおすすめ' });
+  await expect(nearby.getByRole('heading', { name: '食べ物' })).toBeVisible();
+  await expect(nearby.getByRole('heading', { name: '見どころ' })).toBeVisible();
+  await expect(nearby.getByText('青汐塩サブレ')).toBeVisible();
+  await expect(nearby.getByText('青汐ガラス工房')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 
   await login(companion, seedPath, '閲覧者');
@@ -36,10 +48,15 @@ test('mobile guide, editor edit, separate viewer reload, offline reload and revo
   await page.getByLabel('予定名').fill('青汐庭園を散策');
   await page.getByRole('button', { name: '予定を保存' }).click();
   await expect(page.getByText('旅程を保存しました。')).toBeVisible();
+  await page.getByRole('button', { name: '青汐塩サブレを編集' }).click();
+  await page.getByLabel('おすすめの食べ物・見どころ').fill('架空の焼きたて塩サブレ。');
+  await page.getByRole('button', { name: '寄り道候補を保存' }).click();
+  await expect(page.getByText('旅程を保存しました。')).toBeVisible();
   await companion.reload();
+  await expect(companion.getByText('架空の焼きたて塩サブレ。')).toBeVisible();
   await expect(companion.getByRole('heading', { name: '青汐庭園を散策' }).first()).toBeVisible();
   await companion.getByRole('button', { name: '変更履歴' }).click();
-  await expect(companion.getByRole('heading', { name: '旅程編集' })).toBeVisible();
+  await expect(companion.getByRole('heading', { name: '旅程編集' })).toHaveCount(2);
 
   await companion.waitForFunction(() => !!navigator.serviceWorker.controller);
   await viewer.setOffline(true);
@@ -63,6 +80,20 @@ test('mobile guide, editor edit, separate viewer reload, offline reload and revo
   await page.getByRole('button', { name: '修正案', exact: true }).click();
   await page.getByRole('button', { name: '修正案を作る' }).click();
   await expect(page.getByRole('heading', { name: '予定をなるべく残す案' })).toBeVisible();
+  await page.getByText('ChatGPTに相談する', { exact: true }).click();
+  await page.getByLabel('追加で伝える希望').fill('できるだけ歩きたくない');
+  const prompt = await page.getByLabel('コピーする相談文').inputValue();
+  expect(prompt).toContain('【相談したい修正案】');
+  expect(prompt).toContain('できるだけ歩きたくない');
+  expect(prompt).toContain('岬行きの電車');
+  expect(prompt).not.toContain('@example.test');
+  expect(prompt).not.toContain(seedPath);
+  await expect(page.getByRole('link', { name: 'ChatGPTを開く' })).toHaveAttribute('href', 'https://chatgpt.com/');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.bringToFront();
+  await page.getByRole('button', { name: '相談文をコピー' }).click();
+  await expect(page.getByText(/相談文をコピーしました/)).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(prompt);
   await page.getByRole('button', { name: '実績を記録して計算' }).click();
   await expect(page.getByText('実績を記録しました。')).toBeVisible();
   await expect(page.getByRole('heading', { name: /寄り道 ·/ }).first()).toBeVisible();

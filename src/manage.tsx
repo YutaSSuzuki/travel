@@ -5,13 +5,14 @@ import type { Activity, Document, History, Proposal, ProposalInput, Role, Trip }
 import { ActualEntry } from './editor.tsx';
 import { actualText } from './guide.tsx';
 import { api } from './access.ts';
+import { ChatGptReview } from './chatgpt.tsx';
 
 type Run = (work: () => Promise<void>) => Promise<boolean>;
 const labels: Record<string, string> = {
   title: '予定名', place: '場所', category: '種類', start: '開始', end: '終了',
   fixed: '時刻固定', priority: '優先度', shorten: '短縮可', skippable: 'スキップ可',
   minStay: '最小滞在', travel: '移動', buffer: '余裕', hours: '営業時間', boarding: '乗車情報', connections: '別の出発元からの移動',
-  near: '起点', indoor: '屋内', stay: '滞在', outward: '行きの移動', return: '戻りの移動',
+  near: '起点', highlight: 'おすすめの内容', indoor: '屋内', stay: '滞在', outward: '行きの移動', return: '戻りの移動',
 };
 const category = { sightseeing: '観光', meal: '食事', stay: '宿泊', transit: '移動' };
 
@@ -74,7 +75,7 @@ export function Adjustments({ trip, anchor, setAnchor, proposal, proposalMessage
         compute({ anchorId: anchor, mode, ...(mode === 'delta' ? { delta: Number(data.get('delta')) } : mode === 'ai' ? { prompt: String(data.get('prompt')) } : {}) });
       }}>
         <div className="form-grid">
-          <label>起点となる予定<select value={anchor} onChange={(event) => setAnchor(event.target.value)} required>
+          <label>起点となる予定<select value={anchor} disabled={busy} onChange={(event) => setAnchor(event.target.value)} required>
             {activities.map(({ id, title, start }) => <option key={id} value={id}>{dateTimeText(start, trip.zone)} · {title}</option>)}
           </select></label>
           <label>計算方法<select value={mode} onChange={(event) => setMode(event.target.value as ProposalInput['mode'])}>
@@ -105,6 +106,7 @@ export function Adjustments({ trip, anchor, setAnchor, proposal, proposalMessage
         }}>この案を採用</button>
       </article>)}
     </section>}
+    <ChatGptReview trip={trip} anchor={anchor} proposal={proposal} />
     <ActualEntry key={anchor} trip={trip} anchor={anchor} busy={busy} record={record} />
   </>;
 }

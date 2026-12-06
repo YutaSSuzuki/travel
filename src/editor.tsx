@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { DateTime } from 'luxon';
 import { CalendarClock, Coffee, Plus, Save, Trash2 } from 'lucide-react';
-import { activitySchema, categories, categoryLabel, dateTimeText, localInput, ordered, parseLocal, recommendationSchema, statusLabel } from '../shared/model.ts';
+import { activitySchema, categories, categoryLabel, dateTimeText, localInput, ordered, parseLocal, recommendationKinds, recommendationLabel, recommendationSchema, statusLabel } from '../shared/model.ts';
 import type { Activity, Actual, Recommendation, Trip } from '../shared/model.ts';
 import { ActivityIcon, actualText } from './guide.tsx';
 import { api } from './access.ts';
@@ -143,6 +143,7 @@ function RecommendationForm({ item, trip, busy, close, submit, remove }: {
     const form = new FormData(event.currentTarget);
     submit(() => recommendationSchema.parse({
       id: item?.id ?? crypto.randomUUID(), title: value(form, 'title'), near: value(form, 'near'),
+      category: value(form, 'category'), place: value(form, 'place'), highlight: value(form, 'highlight'),
       stay: Number(value(form, 'stay')), outward: optionalNumber(form, 'outward'), return: optionalNumber(form, 'return'),
       indoor: checked(form, 'indoor'), hours: readHours(form, trip.zone, item?.hours ?? []),
     }));
@@ -151,6 +152,11 @@ function RecommendationForm({ item, trip, busy, close, submit, remove }: {
     <fieldset disabled={busy}>
       <div className="form-grid">
         <label>候補名<input name="title" maxLength={100} required defaultValue={item?.title} /></label>
+        <label>種類<select name="category" defaultValue={item?.category ?? 'sightseeing'}>
+          {recommendationKinds.map((kind) => <option key={kind} value={kind}>{recommendationLabel[kind]}</option>)}
+        </select></label>
+        <label>店名・場所<input name="place" maxLength={100} defaultValue={item?.place} /></label>
+        <label>おすすめの食べ物・見どころ<input name="highlight" maxLength={180} defaultValue={item?.highlight} /></label>
         <label>出発して戻る予定<select name="near" defaultValue={item?.near} required>
           {ordered(trip.document.activities).map((activity) => <option key={activity.id} value={activity.id}>{activity.title}</option>)}
         </select></label>
@@ -219,7 +225,7 @@ export function Editor({ trip, busy, run, change }: Props) {
       </div>
       {!trip.document.recommendations.length && <p className="empty">登録された寄り道候補はありません。</p>}
       <ul className="plain-list">{trip.document.recommendations.map((item) => <li key={item.id}>
-        <div><strong>{item.title}</strong><p>{item.stay} 分 · {item.indoor ? '屋内' : '屋外'}</p></div>
+        <div><strong>{item.title}</strong><p>{recommendationLabel[item.category ?? 'sightseeing']} · {item.stay} 分 · {item.indoor ? '屋内' : '屋外'}</p></div>
         <button className="secondary" onClick={() => setOpen({ type: 'recommendation', id: item.id })} aria-label={`${item.title}を編集`}>編集</button>
       </li>)}</ul>
     </section>
