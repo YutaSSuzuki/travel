@@ -240,3 +240,50 @@ test('guide switches among dated days and defaults to today on days two and thre
   await page.reload();
   await expect(date).toHaveValue('2026-12-08');
 });
+
+
+test('JSON can be pasted or uploaded, previewed by date and added without replacing existing plans', async ({ page, request }) => {
+  const organizer = await bearer(request, 'organizer');
+  const created = await request.post('/api/trips', { headers: organizer, data: { title: '取り込みの検証', zone: 'Asia/Tokyo' } });
+  expect(created.status()).toBe(201);
+  const trip: Trip = await created.json();
+  const path = `/api/trips/${trip.id}`;
+  const existing = activity(31, '予約済みの食事', utc(4), utc(5), { fixed: true, category: 'meal' });
+  const saved = await request.put(path, { headers: organizer, data: {
+    version: trip.version, activities: [existing], recommendations: [],
+  } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await login(page, `/trip/${trip.id}`, '幹事');
+  await page.getByRole('button', { name: '旅程編集' }).click();
+  await expect(page.getByRole('heading', { name: /12月7日/ })).toBeVisible();
+  await page.getByRole('button', { name: 'JSONを取り込む' }).click();
+
+  await page.getByLabel('旅程のJSON').fill('文章');
+  await page.getByRole('button', { name: '内容を確認' }).click();
+  await expect(page.getByRole('alert')).toHaveText('有効なJSONを入力してください。');
+  expect((await request.get(path, { headers: organizer }).then((response) => response.json())).version).toBe(2);
+
+  const data = { activities: [
+    { title: '庭園を散策', category: 'sightseeing', start: '2026-12-07T23:50', end: '2026-12-08T00:30' },
+    { title: '深夜の市場へ移動', category: 'transit', start: '2026-12-08T01:30:00+09:00', end: '2026-12-08T02:00:00+09:00' },
+  ] };
+  await page.getByLabel('JSONファイル').setInputFiles({
+    name: 'itinerary.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+  });
+  await page.getByRole('button', { name: '内容を確認' }).click();
+  await expect(page.getByRole('heading', { name: '追加する予定 2 件' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /12月7日/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /12月8日/ })).toBeVisible();
+  expect((await request.get(path, { headers: organizer }).then((response) => response.json())).version).toBe(2);
+
+  await page.getByRole('button', { name: '予定を追加する' }).click();
+  await expect(page.getByText('旅程を保存しました。')).toBeVisible();
+  await expect(page.getByText('予約済みの食事', { exact: true })).toBeVisible();
+  await expect(page.getByText('庭園を散策', { exact: true })).toBeVisible();
+  await expect(page.getByText('深夜の市場へ移動', { exact: true })).toBeVisible();
+  const after: Trip = await request.get(path, { headers: organizer }).then((response) => response.json());
+  expect(after.version).toBe(3);
+  expect(after.document.activities).toHaveLength(3);
+  expect(after.document.activities[0]).toEqual(existing);
+  expect(after.document.activities.find(({ title }) => title === '深夜の市場へ移動')?.start).toBe(utc(16, 30));
+});

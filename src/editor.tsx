@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { DateTime } from 'luxon';
-import { CalendarClock, Coffee, Plus, Save, Trash2 } from 'lucide-react';
-import { activitySchema, categories, categoryLabel, dateTimeText, localInput, ordered, parseLocal, recommendationKinds, recommendationLabel, recommendationSchema, statusLabel } from '../shared/model.ts';
+import { CalendarClock, Coffee, FileJson, Plus, Save, Trash2 } from 'lucide-react';
+import { activitySchema, categories, categoryLabel, localInput, ordered, parseLocal, recommendationKinds, recommendationLabel, recommendationSchema, statusLabel } from '../shared/model.ts';
 import type { Activity, Actual, Recommendation, Trip } from '../shared/model.ts';
-import { ActivityIcon, actualText } from './guide.tsx';
+import { actualText } from './guide.tsx';
+import { ItineraryGroups } from './itinerary-groups.tsx';
+import { ItineraryImport } from './itinerary-import.tsx';
 import { api } from './access.ts';
 
 type Props = { trip: Trip; busy: boolean; run: (work: () => Promise<void>) => Promise<boolean>; change: (trip: Trip) => void };
@@ -176,12 +178,14 @@ function RecommendationForm({ item, trip, busy, close, submit, remove }: {
 }
 
 export function Editor({ trip, busy, run, change }: Props) {
-  const [open, setOpen] = useState<{ type: 'activity' | 'recommendation'; id?: string }>();
+  const [open, setOpen] = useState<{ type: 'activity' | 'recommendation' | 'import'; id?: string }>();
   const close = () => setOpen(undefined);
   async function persist(activities: Activity[], recommendations: Recommendation[]) {
     change(await api<Trip>(`trips/${trip.id}`, 'PUT', { version: trip.version, activities, recommendations }));
     close();
   }
+  if (open?.type === 'import') return <ItineraryImport trip={trip} busy={busy} close={close}
+    submit={(activities) => void run(() => persist([...trip.document.activities, ...activities], trip.document.recommendations))} />;
   if (open?.type === 'activity') {
     const item = trip.document.activities.find(({ id }) => id === open.id);
     return <ActivityForm trip={trip} item={item} busy={busy} close={close}
@@ -207,17 +211,17 @@ export function Editor({ trip, busy, run, change }: Props) {
       )); }} />;
   }
   return <>
-    <section className="panel">
+    <section className="panel itinerary-editor">
       <div className="section-heading"><div className="section-top"><CalendarClock size={20} /><h2>予定</h2></div>
-        <button className="primary" onClick={() => setOpen({ type: 'activity' })}><Plus size={17} />予定を追加</button>
+        <div className="actions">
+          <button className="secondary" onClick={() => setOpen({ type: 'import' })}><FileJson size={17} aria-hidden="true" />JSONを取り込む</button>
+          <button className="primary" onClick={() => setOpen({ type: 'activity' })}><Plus size={17} />予定を追加</button>
+        </div>
       </div>
       <p className="muted">時刻は {trip.zone}。移動と余裕は、各予定に着く前の時間です。</p>
       {!trip.document.activities.length && <p className="empty">最初の予定を追加してください。</p>}
-      <ul className="plain-list">{ordered(trip.document.activities).map((item) => <li key={item.id}>
-        <ActivityIcon item={item} />
-        <div><strong>{item.title}</strong><p>{dateTimeText(item.start, trip.zone)} · {categoryLabel[item.category]}</p></div>
-        <button className="secondary" onClick={() => setOpen({ type: 'activity', id: item.id })} aria-label={`${item.title}を編集`}>編集</button>
-      </li>)}</ul>
+      <ItineraryGroups activities={trip.document.activities} zone={trip.zone}
+        edit={(id) => setOpen({ type: 'activity', id })} />
     </section>
     <section className="panel">
       <div className="section-heading"><div className="section-top"><Coffee size={20} /><h2>寄り道候補</h2></div>

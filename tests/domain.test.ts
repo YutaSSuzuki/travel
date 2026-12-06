@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readItineraryJson } from '../shared/itinerary-json.ts';
 import { documentSchema, epoch, localDay, parseLocal, stamp } from '../shared/model.ts';
 import { buildCandidates, departure, findRecommendation, guide } from '../shared/schedule.ts';
 import { undoChange } from '../server/undo.ts';
@@ -129,4 +130,26 @@ test('a skipped intermediate visit needs a registered direct leg', () => {
   const next = guide(document, utc(1, 15));
   assert.equal(next.next?.id, newId(3));
   assert.equal(next.deadline, null);
+});
+
+
+test('JSON import normalizes local and offset dates and reports the failing row', () => {
+  const entry = { title: '庭園を散策', category: 'sightseeing', start: '2026-12-07T23:50', end: '2026-12-08T00:30:00+09:00' };
+  const imported = readItineraryJson(JSON.stringify({ activities: [entry] }), zone);
+  assert.equal(imported[0].start, utc(14, 50));
+  assert.equal(imported[0].end, utc(15, 30));
+  assert.equal(imported[0].travel, null);
+  assert.equal(imported[0].buffer, null);
+  assert.equal(imported[0].fixed, false);
+
+  const boarding = { mode: 'train', stop: '架空駅', line: '', direction: '', platform: '' };
+  const transit = readItineraryJson(JSON.stringify([{ ...entry, category: 'transit', boarding,
+    hours: [{ open: '2026-12-07T14:00:00Z', close: '2026-12-08T01:00' }],
+  }]), zone);
+  assert.equal(transit[0].fixed, true);
+  assert.equal(transit[0].hours[0].close, utc(16));
+  assert.throws(() => readItineraryJson(JSON.stringify([entry, { ...entry, end: entry.start }]), zone), /予定 2 件目（end）/);
+  assert.throws(() => readItineraryJson(JSON.stringify([{ ...entry, start: '2026-11-01T01:30:00' }]), 'America/New_York'), /予定 1 件目（start）/);
+  assert.throws(() => readItineraryJson('[]', zone), /取り込む予定がありません/);
+  assert.throws(() => readItineraryJson('文章', zone), /有効なJSON/);
 });

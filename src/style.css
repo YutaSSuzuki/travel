@@ -180,3 +180,14 @@ footer p { margin-top: 6px; }
 }
 
 .alt-leg { margin-top: 8px; }
+
+.itinerary-date { margin-top: 14px; }
+.itinerary-date h3 { color: var(--green); background: #e9eddf; padding: 7px 10px; border-radius: 8px; font-size: .92rem; }
+.itinerary-date .plain-list { margin-top: 2px; }
+.itinerary-import > p, .itinerary-import > .actions, .import-preview { margin-top: 10px; }
+.itinerary-import a { text-decoration: none; }
+.itinerary-import textarea { font-family: ui-monospace, monospace; }
+.import-preview > button { margin-top: 10px; }
+@media (max-width: 580px) {
+  .itinerary-editor > .section-heading { align-items: flex-start; flex-direction: column; }
+}
