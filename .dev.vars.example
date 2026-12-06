@@ -1,0 +1,2 @@
+# Enable fictional accounts solely on loopback during local development.
+LOCAL_DEMO=true
