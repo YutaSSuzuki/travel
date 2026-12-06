@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { History, Proposal, Trip } from '../shared/model.ts';
-import { example, newId } from './examples.ts';
+import { activity, example, newId, utc } from './examples.ts';
 
 const seedPath = '/trip/10000000-0000-4000-8000-000000000001';
 
@@ -182,4 +182,42 @@ test('permissions, concurrent writes, stale proposal recalculation, protected hi
   expect((await request.get(url, { headers: editor })).status()).toBe(200);
   await request.delete(`${url}/members`, { headers: organizer, data: { email: 'editor@example.test' } });
   expect((await request.get(url, { headers: editor })).status()).toBe(404);
+});
+
+
+test('today follows the trip timezone and only labels a day when needed', async ({ page, request }) => {
+  const organizer = await bearer(request, 'organizer');
+  const created = await request.post('/api/trips', { headers: organizer, data: { title: '深夜便の検証', zone: 'Asia/Tokyo' } });
+  expect(created.status()).toBe(201);
+  const trip: Trip = await created.json();
+  const saved = await request.put(`/api/trips/${trip.id}`, { headers: organizer, data: {
+    version: trip.version,
+    recommendations: [],
+    activities: [
+      activity(10, '夜の庭園', utc(14, 20), utc(14, 55)),
+      activity(11, '深夜の電車', utc(15, 5), utc(15, 35), {
+        fixed: true, category: 'transit', travel: 5, buffer: 10,
+        boarding: { mode: 'train', stop: '架空の夜駅', line: '夜行線', direction: '岬方面', platform: '1番線' },
+      }),
+    ],
+  } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await page.clock.install({ time: new Date(utc(14, 46)) });
+  await login(page, `/trip/${trip.id}`, '幹事');
+
+  await expect(page.getByLabel('表示日')).toHaveCount(0);
+  const nextUp = page.getByRole('region', { name: '次にすること' });
+  await expect(nextUp.getByText('23:50 までに出発', { exact: true })).toBeVisible();
+  await expect(nextUp.getByText('翌日 00:05', { exact: true })).toBeVisible();
+  const timeline = page.locator('details.timeline');
+  await timeline.locator('summary').click();
+  await expect(timeline.getByRole('heading', { name: '夜の庭園' })).toBeVisible();
+  await expect(timeline.getByRole('heading', { name: '深夜の電車' })).toHaveCount(0);
+
+  await page.clock.fastForward(16 * 60_000);
+  await expect(nextUp.getByText('00:05', { exact: true })).toBeVisible();
+  await expect(nextUp.getByText('前日 23:50 までに出発', { exact: true })).toBeVisible();
+  await timeline.locator('summary').click();
+  await expect(timeline.getByRole('heading', { name: '深夜の電車' })).toBeVisible();
+  await expect(timeline.getByRole('heading', { name: '夜の庭園' })).toHaveCount(0);
 });

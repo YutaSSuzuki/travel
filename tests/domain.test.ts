@@ -25,13 +25,13 @@ test('manual arrival and completion take precedence over the planned current act
   const document = example();
   document.actuals[newId(1)] = { arrived: utc(0, 30) };
   const now = utc(1, 20);
-  const live = guide(document, now, localDay(now, zone), zone, true);
+  const live = guide(document, now);
   assert.equal(live.current?.id, newId(1));
   assert.equal(live.next?.id, newId(2));
   assert.equal(live.fixed?.id, newId(3));
   assert.equal(live.overdue, true);
   document.actuals[newId(1)].finished = utc(1, 19);
-  const finished = guide(document, now, localDay(now, zone), zone, true);
+  const finished = guide(document, now);
   assert.equal(finished.current?.id, newId(2));
 });
 
@@ -126,7 +126,7 @@ test('a skipped intermediate visit needs a registered direct leg', () => {
   assert.equal(result.candidates.length, 0);
   assert.match(result.issues.join(' '), /電車/);
   document.actuals[newId(2)] = { skipped: utc(1, 10) };
-  const next = guide(document, utc(1, 15), '2026-12-07', zone, true);
+  const next = guide(document, utc(1, 15));
   assert.equal(next.next?.id, newId(3));
   assert.equal(next.deadline, null);
 });

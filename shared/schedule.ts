@@ -1,4 +1,4 @@
-import { clock, dateTimeText, documentSchema, epoch, localDay, ordered, stamp } from './model.ts';
+import { clock, dateTimeText, documentSchema, epoch, ordered, stamp } from './model.ts';
 import type { Activity, Candidate, Document, ProposalInput, Recommendation } from './model.ts';
 
 export function departure(activity: Activity | undefined) {
@@ -13,29 +13,26 @@ export function legTo(activities: Activity[], activity: Activity, from: Activity
   return { ...activity, travel: alternate?.travel ?? null, buffer: alternate?.buffer ?? null };
 }
 
-export function guide(document: Document, now: string, day: string, zone: string, isToday: boolean) {
+export function guide(document: Document, now: string) {
   const plan = ordered(document.activities);
   const items = plan.filter((item) => !document.actuals[item.id]?.skipped);
   const moment = epoch(now);
-  const active = isToday ? items.filter((item) => {
+  const active = items.filter((item) => {
     const actual = document.actuals[item.id];
     return actual?.arrived && epoch(actual.arrived) <= moment && !actual.finished;
-  }).sort((a, b) => epoch(document.actuals[b.id].arrived!) - epoch(document.actuals[a.id].arrived!))[0] : undefined;
+  }).sort((a, b) => epoch(document.actuals[b.id].arrived!) - epoch(document.actuals[a.id].arrived!))[0];
   const planned = active ? undefined : items.find((item) => {
     if (document.actuals[item.id]?.finished) return false;
-    return isToday
-      ? epoch(item.start) <= moment && epoch(item.end) > moment
-      : localDay(item.start, zone) === day;
+    return epoch(item.start) <= moment && epoch(item.end) > moment;
   });
   const current = active ?? planned;
-  const recent = isToday && !current ? items.filter((item) => {
+  const recent = !current ? items.filter((item) => {
     const finished = document.actuals[item.id]?.finished;
     return finished && epoch(finished) <= moment;
   }).sort((a, b) => epoch(document.actuals[b.id].finished!) - epoch(document.actuals[a.id].finished!))[0] : undefined;
   const next = current
     ? items.slice(items.indexOf(current) + 1).find((item) => !document.actuals[item.id]?.finished)
-    : items.find((item) => !document.actuals[item.id]?.finished
-      && (isToday ? epoch(item.start) > moment : localDay(item.start, zone) === day));
+    : items.find((item) => !document.actuals[item.id]?.finished && epoch(item.start) > moment);
   const nextIndex = next ? items.indexOf(next) : -1;
   const nextFrom = current ?? recent ?? (nextIndex > 0 ? items[nextIndex - 1] : undefined);
   const deadline = next ? departure(legTo(plan, next, nextFrom)) : null;
@@ -45,8 +42,8 @@ export function guide(document: Document, now: string, day: string, zone: string
   const fixedDeadline = fixed ? departure(legTo(plan, fixed, fixedFrom)) : null;
   return {
     current, recent, next, deadline, fixed, fixedFrom, fixedDeadline,
-    remaining: isToday && deadline ? Math.max(0, Math.floor(epoch(deadline) - moment)) : null,
-    overdue: Boolean(isToday && deadline && epoch(deadline) < moment),
+    remaining: deadline ? Math.max(0, Math.floor(epoch(deadline) - moment)) : null,
+    overdue: Boolean(deadline && epoch(deadline) < moment),
   };
 }
 

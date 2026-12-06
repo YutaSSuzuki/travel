@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, CalendarDays, CircleHelp, Clipboard, Compass, History as HistoryIcon, LogOut, Map, Pencil, Plus, RefreshCw, TimerReset, Users, WifiOff } from 'lucide-react';
 import { ZodError } from 'zod';
-import { canEdit, dateTimeText, localDay, ordered, roleLabel } from '../shared/model.ts';
+import { canEdit, dateTimeText, ordered, roleLabel } from '../shared/model.ts';
 import type { Actual, Proposal, ProposalInput, Trip, TripItem } from '../shared/model.ts';
 import { guide } from '../shared/schedule.ts';
 import { ApiFailure, api, configure, eraseTrips, identityKey, loginDemo, logout, offlineTrips, readTrip, remember, sendOtp, storeTrip, storedIdentity, verifyOtp } from './access.ts';
@@ -100,7 +100,6 @@ function App() {
   const [offline, setOffline] = useState(false);
   const [cachedAt, setCachedAt] = useState<string>();
   const [tab, setTab] = useState<Tab>('guide');
-  const [day, setDay] = useState('');
   const [anchor, setAnchor] = useState('');
   const [now, setNow] = useState(() => new Date().toISOString());
   const [proposal, setProposal] = useState<Proposal>();
@@ -119,18 +118,16 @@ function App() {
   function change(next: Trip, user = email, sequence = renderGeneration) {
     if (generation.current !== sequence || !user || storedIdentity()?.email !== user) return;
     setTrip(next);
-    const today = localDay(now, next.zone);
-    setDay((previous) => previous || today);
     setAnchor((previous) => {
       if (next.document.activities.some(({ id }) => id === previous)) return previous;
-      const snapshot = guide(next.document, now, today, next.zone, true);
+      const snapshot = guide(next.document, now);
       return (snapshot.current ?? snapshot.recent ?? snapshot.next ?? ordered(next.document.activities)[0])?.id ?? '';
     });
     if (user && !storeTrip(user, next)) setNotice('この端末に旅程を保存できませんでした。');
   }
 
   function reset() {
-    setTrip(undefined); setItems([]); setProposal(undefined); setTab('guide'); setDay(''); setAnchor(''); setNotice('');
+    setTrip(undefined); setItems([]); setProposal(undefined); setTab('guide'); setAnchor(''); setNotice('');
   }
 
   async function load() {
@@ -174,7 +171,7 @@ function App() {
         if (identity) {
           setItems(offlineTrips(identity.email));
           const saved = requestedId && readTrip(identity.email, requestedId);
-          if (saved) { setCachedAt(saved.savedAt); setTrip(saved.trip); setDay(localDay(now, saved.trip.zone)); }
+          if (saved) { setCachedAt(saved.savedAt); setTrip(saved.trip); }
         }
       } else {
         setProblem(messageOf(error));
@@ -277,7 +274,7 @@ function App() {
                   || ((id === 'edit' || id === 'adjust') && editable) || (id === 'members' && trip.role === 'organizer'))
                   .map(({ id, title, icon: Icon }) => <button key={id} aria-current={shownTab === id ? 'page' : undefined}
                     onClick={() => { setTab(id); setProblem(''); setNotice(''); }}><Icon size={17} aria-hidden="true" />{title}</button>)}</nav>}
-                {shownTab === 'guide' && <Guide trip={trip} day={day} setDay={setDay} now={now} />}
+                {shownTab === 'guide' && <Guide trip={trip} now={now} />}
                 {shownTab === 'edit' && editable && <Editor key={trip.version} trip={trip} busy={busy} run={run} change={(next) => {
                   if (actionIsCurrent()) { change(next); setProposal(undefined); setNotice('旅程を保存しました。'); }
                 }} />}
