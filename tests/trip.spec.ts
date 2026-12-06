@@ -185,7 +185,7 @@ test('permissions, concurrent writes, stale proposal recalculation, protected hi
 });
 
 
-test('today follows the trip timezone and only labels a day when needed', async ({ page, request }) => {
+test('guide switches among dated days and defaults to today on days two and three', async ({ page, request }) => {
   const organizer = await bearer(request, 'organizer');
   const created = await request.post('/api/trips', { headers: organizer, data: { title: '深夜便の検証', zone: 'Asia/Tokyo' } });
   expect(created.status()).toBe(201);
@@ -194,6 +194,7 @@ test('today follows the trip timezone and only labels a day when needed', async 
     version: trip.version,
     recommendations: [],
     activities: [
+      activity(9, '初日の展望台', utc(-12, 20), utc(-11)),
       activity(10, '夜の庭園', utc(14, 20), utc(14, 55)),
       activity(11, '深夜の電車', utc(15, 5), utc(15, 35), {
         fixed: true, category: 'transit', travel: 5, buffer: 10,
@@ -205,7 +206,11 @@ test('today follows the trip timezone and only labels a day when needed', async 
   await page.clock.install({ time: new Date(utc(14, 46)) });
   await login(page, `/trip/${trip.id}`, '幹事');
 
-  await expect(page.getByLabel('表示日')).toHaveCount(0);
+  const date = page.getByLabel('表示日');
+  await expect(date).toHaveValue('2026-12-07');
+  await expect(date.locator('option:checked')).toHaveText(/12月7日.*今日/);
+  await expect(date.locator('option[value="2026-12-06"]')).toHaveText(/12月6日.*過去/);
+  await expect(date.locator('option[value="2026-12-08"]')).toHaveText(/12月8日.*明日/);
   const nextUp = page.getByRole('region', { name: '次にすること' });
   await expect(nextUp.getByText('23:50 までに出発', { exact: true })).toBeVisible();
   await expect(nextUp.getByText('翌日 00:05', { exact: true })).toBeVisible();
@@ -214,10 +219,24 @@ test('today follows the trip timezone and only labels a day when needed', async 
   await expect(timeline.getByRole('heading', { name: '夜の庭園' })).toBeVisible();
   await expect(timeline.getByRole('heading', { name: '深夜の電車' })).toHaveCount(0);
 
+  await date.selectOption('2026-12-08');
+  await expect(timeline.getByRole('heading', { name: '深夜の電車' })).toBeVisible();
+  await expect(nextUp).toHaveCount(0);
+  await date.selectOption('2026-12-06');
+  await expect(date.locator('option:checked')).toHaveText(/過去/);
+  await expect(timeline.getByRole('heading', { name: '初日の展望台' })).toBeVisible();
+  await expect(nextUp).toHaveCount(0);
+
   await page.clock.fastForward(16 * 60_000);
+  await expect(date).toHaveValue('2026-12-08');
+  await expect(date.locator('option:checked')).toHaveText(/12月8日.*今日/);
+  await expect(date.locator('option[value="2026-12-07"]')).toHaveText(/12月7日.*過去/);
   await expect(nextUp.getByText('00:05', { exact: true })).toBeVisible();
   await expect(nextUp.getByText('前日 23:50 までに出発', { exact: true })).toBeVisible();
   await timeline.locator('summary').click();
   await expect(timeline.getByRole('heading', { name: '深夜の電車' })).toBeVisible();
   await expect(timeline.getByRole('heading', { name: '夜の庭園' })).toHaveCount(0);
+  await date.selectOption('2026-12-07');
+  await page.reload();
+  await expect(date).toHaveValue('2026-12-08');
 });
