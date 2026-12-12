@@ -9,5 +9,20 @@
       "database_id": "00000000-0000-4000-8000-000000000001",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "env": {
+    "production": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "tabi-no-shiori",
+          "database_id": "c68f29b5-910c-4aaf-a1af-e5e5ab2adcd8",
+          "migrations_dir": "migrations"
+        }
+      ]
+    },
+    "preview": {
+      "d1_databases": []
+    }
+  }
 }
